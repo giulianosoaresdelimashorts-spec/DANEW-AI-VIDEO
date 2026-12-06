@@ -1,3 +1,4 @@
+
 import streamlit as st
 
 st.set_page_config(
@@ -9,86 +10,112 @@ st.set_page_config(
 st.title("DANEW AI VIDEO")
 st.subheader("Sua inteligência artificial de criação de vídeos")
 
-st.write("Transforme suas ideias em roteiros para vídeos.")
+st.write("Transforme suas ideias em projetos de vídeo.")
 
 ideia = st.text_area(
     "Descreva o vídeo que deseja criar:",
-    placeholder="Exemplo: Os mistérios do universo..."
+    placeholder="Exemplo: 5 curiosidades sobre o universo..."
 )
 
 formato = st.selectbox(
-    "Escolha o formato:",
+    "Formato do vídeo:",
     ["YouTube 16:9", "Shorts 9:16"]
 )
 
 duracao = st.selectbox(
-    "Duração do vídeo:",
+    "Duração:",
     ["30 segundos", "1 minuto", "3 minutos", "5 minutos", "10 minutos"]
 )
 
 
-def gerar_roteiro(tema, formato, duracao):
-    roteiros = {
-        "30 segundos": 65,
-        "1 minuto": 130,
-        "3 minutos": 390,
-        "5 minutos": 650,
-        "10 minutos": 1300
+def criar_cenas(tema, formato, duracao):
+
+    tempos = {
+        "30 segundos": 30,
+        "1 minuto": 60,
+        "3 minutos": 180,
+        "5 minutos": 300,
+        "10 minutos": 600
     }
 
-    roteiro = f"""
-# ROTEIRO DANEW AI VIDEO
+    total = tempos[duracao]
 
-## TEMA
-{tema}
+    quantidade = max(3, min(10, total // 10))
 
-## ABERTURA
-Você já se perguntou sobre {tema}?
-Hoje você vai descobrir algo surpreendente!
+    cenas = [
+        ("ABERTURA", f"Você já imaginou descobrir algo incrível sobre {tema}?", 
+         f"Imagem cinematográfica relacionada a {tema}, com visual impactante.",
+         "Você não vai acreditar nisso!"),
+        ("APRESENTAÇÃO", f"Hoje vamos explorar {tema} e entender por que esse assunto é tão interessante.",
+         f"Apresentação visual de {tema}, com movimento suave de câmera.",
+         "Vamos descobrir juntos!"),
+        ("DESENVOLVIMENTO", f"Vamos conhecer os principais detalhes e curiosidades sobre {tema}.",
+         f"Imagens detalhadas e ilustrativas mostrando {tema}.",
+         "Preste atenção nestes detalhes."),
+        ("CURIOSIDADE", f"Existe muito mais para descobrir quando analisamos {tema} com atenção.",
+         f"Sequência de imagens interessantes sobre {tema}.",
+         "Essa parte é surpreendente!"),
+        ("ENCERRAMENTO", f"Agora você conhece um pouco mais sobre {tema}.",
+         f"Imagem final cinematográfica de {tema}, com encerramento visual.",
+         "Gostou? Deixe seu comentário!")
+    ]
 
-## DESENVOLVIMENTO
-Vamos explorar esse assunto.
+    tempo_cena = total // len(cenas)
 
-Primeiro, entenda os principais detalhes.
-Depois, descubra fatos interessantes e informações importantes.
-Continue acompanhando para não perder nenhum detalhe.
-
-## ENCERRAMENTO
-Gostou do conteúdo?
-Deixe seu comentário e acompanhe o canal para mais vídeos!
-
-## FORMATO
-{formato}
-
-## DURAÇÃO
-{duracao}
-
-## ORIENTAÇÕES
-- Narração clara e envolvente.
-- Cenas organizadas.
-- Legendas sincronizadas.
-- Edição adequada ao formato escolhido.
-"""
-
-    return roteiro, roteiros[duracao]
+    return cenas, tempo_cena
 
 
-if st.button("GERAR ROTEIRO", type="primary"):
+if st.button("GERAR PROJETO DE VÍDEO", type="primary"):
+
     if ideia.strip():
-        roteiro, palavras = gerar_roteiro(
+
+        cenas, tempo = criar_cenas(
             ideia.strip(),
             formato,
             duracao
         )
 
-        st.success("Roteiro criado com sucesso!")
+        st.success("Projeto de vídeo criado!")
 
-        st.markdown(roteiro)
+        st.write("**Formato:**", formato)
+        st.write("**Duração total:**", duracao)
+        st.write("**Quantidade de cenas:**", len(cenas))
+
+        for i, cena in enumerate(cenas, start=1):
+
+            titulo, narracao, imagem, legenda = cena
+
+            st.divider()
+            st.subheader(f"CENA {i} — {titulo}")
+
+            st.write(f"**Tempo estimado:** {tempo} segundos")
+            st.write("**Narração:**")
+            st.write(narracao)
+
+            st.write("**Descrição visual:**")
+            st.write(imagem)
+
+            st.write("**Legenda na tela:**")
+            st.info(legenda)
+
+        texto = f"PROJETO DANEW AI VIDEO\n\nTema: {ideia}\nFormato: {formato}\nDuração: {duracao}\n\n"
+
+        for i, cena in enumerate(cenas, start=1):
+            titulo, narracao, imagem, legenda = cena
+
+            texto += f"""
+CENA {i} - {titulo}
+Tempo: {tempo} segundos
+Narração: {narracao}
+Visual: {imagem}
+Legenda: {legenda}
+
+"""
 
         st.download_button(
-            "BAIXAR ROTEIRO",
-            roteiro,
-            file_name="roteiro_danew.txt",
+            "BAIXAR PROJETO COMPLETO",
+            texto,
+            file_name="projeto_danew.txt",
             mime="text/plain"
         )
 
