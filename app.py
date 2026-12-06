@@ -1,5 +1,9 @@
 
 import streamlit as st
+import subprocess
+import os
+import tempfile
+import textwrap
 
 st.set_page_config(
     page_title="DANEW AI VIDEO",
@@ -8,117 +12,150 @@ st.set_page_config(
 )
 
 st.title("DANEW AI VIDEO")
-st.subheader("Sua inteligência artificial de criação de vídeos")
-
-st.write("Transforme suas ideias em projetos de vídeo.")
+st.subheader("DANEW VIDEO ENGINE")
+st.write("Crie projetos de vídeo em formato horizontal ou vertical.")
 
 ideia = st.text_area(
-    "Descreva o vídeo que deseja criar:",
-    placeholder="Exemplo: 5 curiosidades sobre o universo..."
+    "Descreva seu vídeo:",
+    placeholder="Exemplo: A história dos dinossauros..."
 )
 
 formato = st.selectbox(
-    "Formato do vídeo:",
+    "Formato:",
     ["YouTube 16:9", "Shorts 9:16"]
 )
 
 duracao = st.selectbox(
     "Duração:",
-    ["30 segundos", "1 minuto", "3 minutos", "5 minutos", "10 minutos"]
+    ["30 segundos", "1 minuto", "3 minutos", "5 minutos"]
 )
 
 
-def criar_cenas(tema, formato, duracao):
+def criar_video(tema, formato, duracao):
+    dimensoes = (
+        "1280x720" if formato == "YouTube 16:9"
+        else "720x1280"
+    )
+
+    largura, altura = map(int, dimensoes.split("x"))
 
     tempos = {
         "30 segundos": 30,
         "1 minuto": 60,
         "3 minutos": 180,
-        "5 minutos": 300,
-        "10 minutos": 600
+        "5 minutos": 300
     }
 
     total = tempos[duracao]
-
-    quantidade = max(3, min(10, total // 10))
-
     cenas = [
-        ("ABERTURA", f"Você já imaginou descobrir algo incrível sobre {tema}?", 
-         f"Imagem cinematográfica relacionada a {tema}, com visual impactante.",
-         "Você não vai acreditar nisso!"),
-        ("APRESENTAÇÃO", f"Hoje vamos explorar {tema} e entender por que esse assunto é tão interessante.",
-         f"Apresentação visual de {tema}, com movimento suave de câmera.",
-         "Vamos descobrir juntos!"),
-        ("DESENVOLVIMENTO", f"Vamos conhecer os principais detalhes e curiosidades sobre {tema}.",
-         f"Imagens detalhadas e ilustrativas mostrando {tema}.",
-         "Preste atenção nestes detalhes."),
-        ("CURIOSIDADE", f"Existe muito mais para descobrir quando analisamos {tema} com atenção.",
-         f"Sequência de imagens interessantes sobre {tema}.",
-         "Essa parte é surpreendente!"),
-        ("ENCERRAMENTO", f"Agora você conhece um pouco mais sobre {tema}.",
-         f"Imagem final cinematográfica de {tema}, com encerramento visual.",
-         "Gostou? Deixe seu comentário!")
+        f"Descubra tudo sobre {tema}",
+        f"Conheça os detalhes de {tema}",
+        f"Veja o que torna {tema} interessante",
+        f"Explore mais sobre {tema}",
+        "Obrigado por assistir!"
     ]
 
-    tempo_cena = total // len(cenas)
+    tempo_cena = total / len(cenas)
 
-    return cenas, tempo_cena
+    with tempfile.TemporaryDirectory() as pasta:
+        arquivos = []
 
+        for i, texto in enumerate(cenas):
+            imagem = os.path.join(pasta, f"cena_{i}.png")
 
-if st.button("GERAR PROJETO DE VÍDEO", type="primary"):
+            texto = texto.replace("'", "").replace(":", "")
+            texto = textwrap.fill(texto, width=25)
 
-    if ideia.strip():
+            filtro = (
+                f"color=c=0x101827:s={dimensoes}:d={tempo_cena},"
+                f"drawtext=text='{texto}':"
+                f"fontcolor=white:fontsize=42:"
+                f"x=(w-text_w)/2:y=(h-text_h)/2:"
+                f"box=1:boxcolor=0x00000099:boxborderw=20"
+            )
 
-        cenas, tempo = criar_cenas(
-            ideia.strip(),
-            formato,
-            duracao
+            comando = [
+                "ffmpeg", "-y",
+                "-f", "lavfi",
+                "-i", f"color=c=0x101827:s={dimensoes}:d={tempo_cena}",
+                "-vf",
+                f"drawtext=text='{texto}':fontcolor=white:"
+                f"fontsize=42:x=(w-text_w)/2:y=(h-text_h)/2:"
+                f"box=1:boxcolor=black@0.5:boxborderw=20",
+                "-frames:v", "1",
+                imagem
+            ]
+
+            resultado = subprocess.run(
+                comando,
+                capture_output=True,
+                text=True
+            )
+
+            if resultado.returncode != 0:
+                raise RuntimeError(resultado.stderr[-1500:])
+
+            arquivos.append(imagem)
+
+        lista = os.path.join(pasta, "lista.txt")
+
+        with open(lista, "w", encoding="utf-8") as arquivo:
+            for imagem in arquivos:
+                arquivo.write(f"file '{imagem}'\n")
+                arquivo.write(f"duration {tempo_cena}\n")
+
+            arquivo.write(f"file '{arquivos[-1]}'\n")
+
+        saida = os.path.join(pasta, "danew_video.mp4")
+
+        comando_final = [
+            "ffmpeg", "-y",
+            "-f", "concat",
+            "-safe", "0",
+            "-i", lista,
+            "-vf", "fps=24,format=yuv420p",
+            "-c:v", "libx264",
+            "-pix_fmt", "yuv420p",
+            "-movflags", "+faststart",
+            saida
+        ]
+
+        resultado = subprocess.run(
+            comando_final,
+            capture_output=True,
+            text=True
         )
 
-        st.success("Projeto de vídeo criado!")
+        if resultado.returncode != 0:
+            raise RuntimeError(resultado.stderr[-1500:])
 
-        st.write("**Formato:**", formato)
-        st.write("**Duração total:**", duracao)
-        st.write("**Quantidade de cenas:**", len(cenas))
+        with open(saida, "rb") as arquivo:
+            return arquivo.read()
 
-        for i, cena in enumerate(cenas, start=1):
 
-            titulo, narracao, imagem, legenda = cena
-
-            st.divider()
-            st.subheader(f"CENA {i} — {titulo}")
-
-            st.write(f"**Tempo estimado:** {tempo} segundos")
-            st.write("**Narração:**")
-            st.write(narracao)
-
-            st.write("**Descrição visual:**")
-            st.write(imagem)
-
-            st.write("**Legenda na tela:**")
-            st.info(legenda)
-
-        texto = f"PROJETO DANEW AI VIDEO\n\nTema: {ideia}\nFormato: {formato}\nDuração: {duracao}\n\n"
-
-        for i, cena in enumerate(cenas, start=1):
-            titulo, narracao, imagem, legenda = cena
-
-            texto += f"""
-CENA {i} - {titulo}
-Tempo: {tempo} segundos
-Narração: {narracao}
-Visual: {imagem}
-Legenda: {legenda}
-
-"""
-
-        st.download_button(
-            "BAIXAR PROJETO COMPLETO",
-            texto,
-            file_name="projeto_danew.txt",
-            mime="text/plain"
-        )
-
+if st.button("GERAR VÍDEO MP4", type="primary"):
+    if not ideia.strip():
+        st.warning("Digite uma ideia primeiro.")
     else:
-        st.warning("Digite uma ideia para continuar.")
-        
+        try:
+            with st.spinner("Montando seu vídeo..."):
+                video = criar_video(
+                    ideia.strip(),
+                    formato,
+                    duracao
+                )
+
+            st.success("Vídeo criado com sucesso!")
+            st.video(video)
+
+            st.download_button(
+                "BAIXAR VÍDEO MP4",
+                video,
+                file_name="danew_video.mp4",
+                mime="video/mp4"
+            )
+
+        except Exception as erro:
+            st.error("Não foi possível criar o vídeo.")
+            st.code(str(erro))
+            
